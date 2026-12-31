@@ -1,6 +1,6 @@
 {
   "name": "shiftledger",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Peer-to-peer duty sharing and duty accounts for hospital departments",
@@ -11,7 +11,11 @@
     "start": "node --env-file-if-exists=.env server/index.js",
     "demo": "node --env-file-if-exists=.env scripts/demo.js",
     "test": "node --test test/*.test.js",
-    "build:site": "node scripts/build-site.js"
+    "build:site": "node scripts/build-site.js",
+    "build:cloud": "node cloud/build.mjs",
+    "test:cloud": "node cloud/build.mjs && node cloud/test.mjs",
+    "deploy": "node cloud/build.mjs && cd cloud && npx wrangler deploy",
+    "live": "node --env-file-if-exists=cloud/.env cloud/ops.mjs"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.1",

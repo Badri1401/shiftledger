@@ -12,7 +12,7 @@ const ROUTES = {
   'GET /calendar': 'doctor', 'GET /mine': 'doctor', 'GET /duties/:id': 'doctor', 'POST /duties': 'doctor', 'POST /duties/:id/accept': 'doctor', 'POST /duties/:id/approve': 'doctor', 'POST /duties/:id/decline': 'doctor', 'POST /duties/:id/withdraw': 'doctor', 'POST /duties/:id/cancel': 'doctor',
   'GET /ledger': 'doctor', 'GET /ledger.csv': 'doctor', 'POST /ledger/:seq/reversal': 'doctor', 'POST /reversals/:id': 'doctor',
   'GET /admin': 'admin', 'GET /admin/metrics': 'admin', 'GET /admin/duties.csv': 'admin', 'GET /admin/doctors.csv': 'admin', 'POST /admin/joins/:id': 'admin', 'PUT /admin/rules': 'admin', 'PUT /admin/slots': 'admin',
-  'POST /admin/doctors/:id/make-admin': 'admin', 'POST /admin/doctors/:id/remove': 'admin', 'POST /admin/doctors/:id/restore': 'admin',
+  'POST /admin/doctors/:id/make-admin': 'admin', 'POST /admin/doctors/:id/remove': 'admin', 'POST /admin/doctors/:id/restore': 'admin', 'POST /admin/doctors/:id/reset-link': 'admin',
 };
 const real = A.api.stack.filter((l) => l.route).flatMap((l) => Object.keys(l.route.methods).map((m) => `${m.toUpperCase()} ${l.route.path}`));
 
@@ -33,7 +33,7 @@ test('each layer reaches only its own routes', async () => {
   assert.ok(checked > 150, `only ${checked} checks ran`);
 });
 test('the admin has no route that changes a duty or the ledger', () => {
-  const writes = Object.keys(ROUTES).filter((r) => r.includes('/admin') && !r.startsWith('GET')); assert.equal(writes.length, 6);
+  const writes = Object.keys(ROUTES).filter((r) => r.includes('/admin') && !r.startsWith('GET')); assert.equal(writes.length, 7);
   assert.ok(writes.every((r) => /joins|rules|slots|doctors/.test(r)), writes.join());
 });
 test('one institution can’t see or touch another', async () => {
@@ -43,6 +43,11 @@ test('one institution can’t see or touch another', async () => {
   for (const x of ['remove', 'make-admin', 'restore']) assert.equal((await c.post(`/admin/doctors/${a.ids[1]}/${x}`)).status, 404);
   assert.equal((await c.get('/admin')).json.doctors.length, 3); assert.equal((await c.get('/admin/metrics?days=0')).json.needCover.length, 0);
   assert.ok(!(await c.get('/admin/duties.csv')).text.includes('2027-02-05'));
+});
+test("the calendar shows a confirmed duty only to the two doctors in it", async () => {
+  T.setNow(at("2027-02-01", 9)); const d = dept(4), [boss, a, b, x] = d.ids, id = d.post(a, "need", "2027-02-01", 4), sees = async (u) => { const c = client(); await c.login(u); return (await c.get("/calendar?from=2027-02-01&to=2027-02-01")).json.map((q) => q.id).includes(id); }, who4 = async () => [await sees(a), await sees(b), await sees(x), await sees(boss)];
+  assert.deepEqual(await who4(), [true, true, true, true], "open: everyone"); D.accept(who(b), id); assert.deepEqual(await who4(), [true, true, true, true], "in review: everyone"); D.approve(who(a), id); assert.deepEqual(await who4(), [true, true, false, false], "confirmed: only the two");
+  T.setNow(at("2027-02-01", 23)); D.tick(); assert.deepEqual(await who4(), [true, true, false, false], "still there during the shift"); T.setNow(at("2027-02-02", 2.1)); D.tick(); assert.deepEqual(await who4(), [false, false, false, false], "gone once completed");
 });
 test('a request without the app header is refused', async () => {
   const d = dept(2), c = client(); await c.login(d.ids[1]); const r = await c.call('POST', '/logout', {}, {}); assert.equal(r.status, 403); assert.equal((await c.get('/mine')).status, 200);
@@ -67,6 +72,8 @@ test('admin: join, rules, slots, hand over, remove, restore, all in a permanent 
   T.setNow(at('2027-02-01', 9)); const d = dept(3), [boss, a, b] = d.ids, c = client(), late = mk(); await c.login(boss); A.join(who(late), d.inst);
   assert.equal((await c.get('/admin')).json.joins.length, 1); await c.post('/admin/joins/' + late, { yes: true }); assert.equal(who(late).member, 'active'); assert.ok(who(late).joined_at);
   assert.equal((await c.put('/admin/rules', { lead: 3, cancel: 999 })).status, 400); assert.equal(get('SELECT lead_min m FROM institutions WHERE id=?', d.inst).m, 120, 'a bad value changes nothing');
+  for (const blank of ['', ' ', null, undefined, [], true]) { assert.equal((await c.put('/admin/rules', { lead: 3, cancel: blank })).status, 400, `a limit of ${JSON.stringify(blank)} is refused`); assert.equal((await c.put('/admin/slots', { slots: [{ kind: 'day', start: blank, end: 1200 }] })).status, 400, `a slot starting at ${JSON.stringify(blank)} is refused`); }
+  assert.equal(get('SELECT cancel_min m FROM institutions WHERE id=?', d.inst).m, 240, 'a blank limit is not saved as zero');
   await c.put('/admin/rules', { lead: 3, cancel: 6 }); await c.put('/admin/slots', { slots: [{ kind: 'day', start: 480, end: 1200 }, { kind: 'night', start: 1200, end: 480 }] });
   const duty = D.create(who(a), { type: 'need', date: '2027-02-05', slotId: all('SELECT id FROM slots WHERE institution_id=?', d.inst)[0].id }).id;
   assert.equal((await c.post(`/admin/doctors/${a}/remove`)).status, 409, 'live duties block removal'); D.cancel(who(a), duty);

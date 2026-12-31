@@ -3,7 +3,8 @@
 Written 31 Dec 2026.
 
 "Spec" means the written description the doctors supplied. Web sources were opened on 31 Dec 2026 and are listed at the end.
-Status, 31 Dec 2026: build steps 2 to 6 are done, using the recommended answers in section 3. The public demo is on GitHub Pages. Push was seen working in Chrome on a laptop, and email against a test mail server. Not done: real phones, a real email provider, hosting for a real department, the doctors' answers.
+Status, 31 Dec 2026: build steps 2 to 6 are done, using the recommended answers in section 3. The public demo is on GitHub Pages, and the real app is ready for Cloudflare's free plan. Not done: the first publish to Cloudflare, real phones, the doctors' answers.
+Alerts and reminders are built but switched off, by decision on 31 Dec 2026. What this plan says about them applies only if they are turned on.
 
 ## 1. The team
 
@@ -36,7 +37,7 @@ This is one AI reasoning from five viewpoints. It is not a review by five real p
 | Don't | Because |
 |---|---|
 | Give the admin any button that edits a duty | Spec: zero admin override |
-| Host on a free Render instance | It sleeps after 15 idle minutes, has no disk, and blocks SMTP ports 25, 465 and 587 [5] |
+| Host on a free Render instance | It sleeps after 15 idle minutes and has no disk [5] |
 | Rely on push alone | iPhones need iOS 16.4+ and the app added to the Home Screen [6] |
 | Test on the real department's account | Completed duties are permanent. Use a separate "Test" institution |
 | Put patient details anywhere | The spec needs none, and it would raise the privacy risk |
@@ -64,77 +65,32 @@ Goal: one department can run its swaps in the app without a missed reminder or a
 | 4 | Notifications and reminders | Fake-clock tests pass: all 8 events, 1 day, 1 hour, short notice, cancel deletes reminders, restart loses nothing |
 | 5 | Real screens from the approved draft | Works at 390 px and 1440 px wide |
 | 6 | Full rehearsal on the laptop with two test doctors | Post, accept, approve, remind, complete, ledger all seen working |
-| 7 | Hosting (section 5) | Two real phones receive a reminder |
-| 8 | Pilot with one department, then open up | No missed reminder and no ledger dispute in the pilot |
+| 7 | Hosting (section 5) | Two real phones take one duty from posting to completion on the live site |
+| 8 | Pilot with one department, then open up | No ledger dispute in the pilot |
 
-Stack: Node 24 (supported to 30 Apr 2028; Node 22 ends 30 Apr 2027 [7]), Express, SQLite, web-push, SMTP email.
+Stack: Node 24 (supported to 30 Apr 2028; Node 22 ends 30 Apr 2027 [7]), Express and SQLite. On Cloudflare the same server files run in a Worker with a SQLite-backed Durable Object.
 
-## 5. Hosting, step by step
+## 5. Hosting
 
-Do this after build step 6.
+**Chosen: Cloudflare's free plan.** The steps are in [CONTRIBUTING.md](CONTRIBUTING.md#first-set-up-once).
 
-**What it costs:** Render instance $7/month plus a 1 GB disk at $0.25/month [8], so $7.25/month before tax. Email is free up to 100 a day and 3,000 a month [9]. The domain is extra (price not checked).
+| Option | Cost | Why, or why not |
+|---|---|---|
+| **Cloudflare Worker with a SQLite Durable Object** | Free | Server and database sit together, so there is no trip between them. 100,000 requests, 5 million rows read and 100,000 rows written a day, 5 GB stored [8] |
+| GitHub Pages | Free | Serves files only. It hosts the demo |
+| Vercel | Free | Its functions have no lasting disk [9], so it needs a separate database service |
+| Supabase | Free | A project pauses after a week without use, and the free plan has no backups [10] |
+| Small server on Render | $7.25 a month | Runs `npm start` as it is, with alerts if wanted. $7 plus a 1 GB disk [11] |
 
-**You need:** a GitHub account, a Render account with a card, a Resend account, and a domain name. Resend needs a verified domain [10], so without a domain there are no email alerts. In-app and push still work.
+**What the free plan means here**
+- If a daily limit is used up, the app stops until 00:00 UTC [8]. In a test with 40 doctors and two years of duties, opening all four main pages read about 3,900 rows, so 5 million covers roughly 1,280 such visits a day.
+- A Worker request may use 10 ms of processor time [12]. Checking a password properly takes far longer, so the browser does that slow work and the server never sees the password.
+- The database can't be placed in India on request, only in a wider region. Measured from India it was in Singapore, 75 to 95 ms away. The screens come from Delhi, about 4 ms away.
+- Copies are made by whoever maintains it, with one command. Nothing does this automatically.
 
-**Why not GitHub Pages or Vercel?** Pages serves files only. On Vercel, functions get a read-only file system apart from temporary space [15], so the database file would not last, and free accounts can run a scheduled job only once a day [16], so 1-hour reminders could not work. Using Vercel would mean moving to a separate database service and rewriting the storage layer.
+**Still to prove on the real service:** the processor limit, sign-in on real phones, and one duty from posting to completion between two test doctors. Do this in a department called "Test", because completed duties are permanent.
 
-**Steps 1 and 2: done.** The code is on GitHub, with no secrets in it. Never commit `.env` or a `.db` file.
-
-**Step 3 [PC]: make the push notification keys (once only)**
-```bash
-npx web-push generate-vapid-keys
-```
-Expected: a public key and a private key. Save both in your password manager. Never put them in GitHub.
-
-**Step 4 [Render]: create the service**
-Dashboard > **New** > **Web Service** > connect `shiftledger`, then set:
-
-| Setting | Value |
-|---|---|
-| Language | Node |
-| Region | Singapore. It is the only Asian region, and it can't be changed later [11] |
-| Build command | `npm ci` |
-| Start command | `npm start` |
-| Instance | the $7/month one, not Free |
-| Advanced > Disk | mount path `/var/data`, size 1 GB |
-
-**Step 5 [Render]: add the settings** (**Environment** > **Add variable**)
-
-| Key | Value |
-|---|---|
-| `NODE_VERSION` | the exact Node 24 version tested on the laptop |
-| `DB_PATH` | `/var/data/shiftledger.db`. Anything outside `/var/data` is lost on each deploy [12] |
-| `APP_URL` | the site's address |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | from step 3 |
-| `VAPID_SUBJECT` | the site's https address |
-
-Choose **Save, rebuild, and deploy**.
-
-**Step 6 [PC]: check that it is alive**
-```bash
-curl -s -o /dev/null -w "%{http_code}\n" https://YOUR-SERVICE.onrender.com/healthz
-```
-Expected: `200`. Otherwise open **Logs** in Render and paste the last 30 lines to me.
-Then set **Settings > Health Checks** to `/healthz`. The app will fail this check if its reminder clock stops, and Render restarts it after 60 seconds of failures [13].
-
-**Step 7 [Render + domain seller]: connect the domain**
-**Settings > Custom Domains > + Add Custom Domain**. Add the DNS records it shows, delete any `AAAA` record, then click **Verify**. HTTPS is issued and renewed automatically [14]. Update `APP_URL`.
-
-**Step 8 [Resend]: turn on email**
-Add and verify the domain in Resend, create an API key, then add two settings in Render: `SMTP_URL` = `smtps://resend:YOUR_API_KEY@smtp.resend.com:465` [10], and `MAIL_FROM` = `ShiftLedger <duty@your-domain>`.
-
-**Step 9 [phones]: turn on push**
-- Android: open the site, then Profile > turn on push.
-- iPhone (iOS 16.4+): Share > **Add to Home Screen**, open it from that icon, then turn on push.
-
-**Step 10: rehearse on the live site**
-Create an institution called "Test" with two test doctors. Run one duty from posting to completion, with the 1-hour reminder arriving on both an Android phone and an iPhone.
-
-**Step 11: backups**
-Render snapshots the disk daily and keeps 7 days, but advises against restoring snapshots for databases [12]. So the app makes its own daily copy in `/var/data/backups`, and once a week you download the newest: Render **Shell** > `ls /var/data/backups`, then `wormhole send /var/data/backups/shiftledger-YYYY-MM-DD.db`, then `wormhole receive` on the PC. Restore one copy on the laptop before launch to prove it works.
-
-**Updating later:** `git push` redeploys. A service with a disk has a short outage on each deploy [12], and reminders due in that gap go out when it is back.
+**Before real doctors sign up:** agree where data may be stored, name a contact person, and settle section 3.
 
 ## Sources
 
@@ -145,12 +101,8 @@ Render snapshots the disk daily and keeps 7 days, but advises against restoring 
 5. https://render.com/docs/free
 6. https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/
 7. https://github.com/nodejs/Release/blob/main/schedule.json
-8. https://render.com/pricing
-9. https://resend.com/pricing
-10. https://resend.com/docs/send-with-smtp
-11. https://render.com/docs/regions
-12. https://render.com/docs/disks
-13. https://render.com/docs/health-checks
-14. https://render.com/docs/custom-domains
-15. https://vercel.com/docs/functions/runtimes
-16. https://vercel.com/docs/cron-jobs/usage-and-pricing
+8. https://developers.cloudflare.com/durable-objects/platform/pricing/
+9. https://vercel.com/docs/functions/runtimes
+10. https://supabase.com/pricing
+11. https://render.com/pricing
+12. https://developers.cloudflare.com/workers/platform/limits/

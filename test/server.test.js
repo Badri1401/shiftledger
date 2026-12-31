@@ -31,7 +31,7 @@ test('the server starts from that backup: sign-in works and the ledger checks ou
   assert.equal(fs.readdirSync(path.join(dir, 'backups')).filter((f) => f.endsWith('.db')).length, 1);
 });
 test('an older database is upgraded without losing anyone; a new one starts empty', async () => {
-  const old = path.join(dir, 'old.db'); fs.copyFileSync(copy, old); const c = new Database(old); c.exec('DROP TABLE admin_log; DROP TABLE resets; ALTER TABLE users DROP COLUMN joined_at'); const users = c.prepare('SELECT COUNT(*) c FROM users').get().c; c.close();
+  const old = path.join(dir, 'old.db'); fs.copyFileSync(copy, old); const c = new Database(old); c.exec('DROP TABLE schema_migrations; DROP TABLE admin_log; DROP TABLE resets; ALTER TABLE users DROP COLUMN joined_at'); const users = c.prepare('SELECT COUNT(*) c FROM users').get().c; c.close();
   const n = port(), m = port(), fresh = path.join(dir, 'new', 'x.db'), [s, f] = await Promise.all([start(old, { PORT: String(n) }), start(fresh, { PORT: String(m) })]); await Promise.all([ready(n, s), ready(m, f)]);
   assert.equal((await post(n, '/login', { email: doctor, password: PW })).status, 200); assert.equal((await post(m, '/login', { email: doctor, password: PW })).status, 401); await Promise.all([s.stop(), f.stop()]);
   const e = new Database(old, { readonly: true }); assert.equal(e.prepare('SELECT COUNT(*) c FROM users').get().c, users); assert.ok(e.prepare('PRAGMA table_info(users)').all().some((q) => q.name === 'joined_at')); e.close();

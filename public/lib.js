@@ -13,6 +13,14 @@ export async function api(method, url, body) {
   return j;
 }
 
+/** On the free cloud version the slow password work happens here, so the password itself never leaves the device. */
+export async function secret(boot, email, pw) {
+  if (!boot.cloud) return pw; const b = (s) => new TextEncoder().encode(s);
+  const k = await crypto.subtle.importKey('raw', b(pw.normalize('NFKC')), 'PBKDF2', false, ['deriveBits']), bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: b('shiftledger:' + email.trim().toLowerCase()), iterations: 600000 }, k, 256);
+  return 'k1.' + btoa(String.fromCharCode(...new Uint8Array(bits))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+export const newSecret = (boot, email, pw) => { if (pw.length < 10) throw new Error('Use a password of at least 10 characters.'); return secret(boot, email, pw); };
+
 // ---- Dates: plain YYYY-MM-DD strings, always in the institution's time zone ----
 export const DAY = 864e5, ms = (d) => Date.parse(d + 'T00:00:00Z'), iso = (t) => new Date(t).toISOString().slice(0, 10), add = (d, n) => iso(ms(d) + n * DAY);
 const df = (o) => { const f = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...o }); return (d) => f.format(ms(d)); };

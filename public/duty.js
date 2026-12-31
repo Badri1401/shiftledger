@@ -5,8 +5,9 @@ export const partner = (d) => (d.mine ? d.acceptor : d.creator);
 const fresh = (d) => serverNow() - d.updatedAt < 2500;
 export const earlyNote = (date, s) => (s.kind === 'night' && s.start < 480 ? `Early morning: the night of ${dayName(add(date, -1))} into ${dayName(date)}.` : '');
 
-export const Chip = ({ d, open }) => html`<button type="button" class=${`chip ${d.type}-t ${d.status === 'awaiting' ? 'review' : ''} ${fresh(d) ? 'fresh' : ''}`} onClick=${() => open(d)}>
-  <b>${times(d)}${d.kind === 'night' && html`<${Icon} n="moon" /><span class="sr">night</span>`}</b><span>${d.type === 'need' ? 'Need' : 'Offer'}${d.status === 'awaiting' ? ' in review' : ''}: ${d.mine ? 'You' : d.creator.name}</span></button>`;
+export const Chip = ({ d, open }) => (d.status === 'pending' ? html`<button type="button" class=${`chip own-t ${fresh(d) ? 'fresh' : ''}`} onClick=${() => open(d)}>
+  <b>${times(d)}${d.kind === 'night' && html`<${Icon} n="moon" /><span class="sr">night</span>`}<${Icon} n="tick" /><span class="sr">confirmed</span></b><span>${d.iWork ? `You cover ${partner(d).name}` : `${partner(d).name} covers you`}</span></button>` : html`<button type="button" class=${`chip ${d.type}-t ${d.status === 'awaiting' ? 'review' : ''} ${fresh(d) ? 'fresh' : ''}`} onClick=${() => open(d)}>
+  <b>${times(d)}${d.kind === 'night' && html`<${Icon} n="moon" /><span class="sr">night</span>`}</b><span>${d.type === 'need' ? 'Need' : 'Offer'}${d.status === 'awaiting' ? ' in review' : ''}: ${d.mine ? 'You' : d.creator.name}</span></button>`);
 
 const STAGE = { open: 0, awaiting: 1, pending: 2, completed: 2, cancelled: 0, expired: 0 };
 export function Shake({ d }) {
@@ -39,15 +40,18 @@ export function DutySheet({ duty, boot, onClose, refresh }) {
 }
 
 export function PostSheet({ start, boot, onClose, refresh, openDuty }) {
-  const { institution: I, slots } = boot, [type, setType] = useState(start.type), [date, setDate] = useState(start.date || add(I.today, 1)), [slot, setSlot] = useState(null), [near, setNear] = useState([]), [err, setErr] = useState(null);
-  const late = (s) => ms(date) + s.start * 6e4 - wallNow(I.tz) < I.leadMin * 6e4, s = slots.find((x) => x.id === slot && !late(x));
+  const { institution: I, slots } = boot, [type, setType] = useState(start.type), [date, setDate] = useState(start.date || add(I.today, 1)), [slot, setSlot] = useState(null), [near, setNear] = useState([]), [held, setHeld] = useState([]), [err, setErr] = useState(null);
+  const at = (s) => ms(date) + s.start * 6e4, gone = (s) => at(s) <= wallNow(I.tz), late = (s) => at(s) - wallNow(I.tz) < I.leadMin * 6e4;
+  const busy = (s) => held.find((d) => { const a = ms(d.date) + d.start * 6e4; return a < at(s) + lengthOf(s) * 6e4 && a + d.minutes * 6e4 > at(s); }); // the same overlap rule as the server
+  const why = (s) => (gone(s) ? 'Already started' : busy(s) ? (busy(s).status === 'pending' ? 'You have a duty then' : 'You already posted or accepted this time') : late(s) ? 'Too soon to post' : ''), s = slots.find((x) => x.id === slot && !why(x)), none = slots.every(why), night = none && slots.find((x) => x.kind === 'night' && x.start < 480);
   useEffect(() => { let on = true; date && api('GET', `/calendar?from=${date}&to=${date}`).then((l) => on && setNear(l), () => {}); return () => { on = false; }; }, [date]);
+  useEffect(() => { let on = true; api('GET', '/mine').then((l) => on && setHeld(l.filter((d) => ['open', 'awaiting', 'pending'].includes(d.status))), () => {}); return () => { on = false; }; }, []);
   const match = s && near.find((d) => !d.mine && d.status === 'open' && d.type !== type && d.start === s.start && d.end === s.end);
   return html`<${Sheet} title="Post a duty" onClose=${onClose}>${(close) => html`
     <${Seg} label="Kind of posting" value=${type} set=${setType} items=${[['need', 'I need cover'], ['offer', 'I can cover']]} />
     <label class="f">Date<input type="date" value=${date} min=${I.today} max=${add(I.today, 365)} onInput=${(e) => { setDate(e.target.value || I.today); setErr(null); }} /></label>
-    <fieldset class="opts"><legend>Time slot</legend>${slots.map((x) => html`<label class="opt" key=${x.id}><input type="radio" name="slot" checked=${slot === x.id} disabled=${late(x)} onChange=${() => { setSlot(x.id); setErr(null); }} /><b><${Icon} n=${x.kind === 'night' ? 'moon' : 'sun'} />${x.kind === 'night' ? 'Night' : 'Day'}</b>${times(x)}</label>`)}</fieldset>
-    ${slots.some(late) && html`<p class="small soft">Greyed slots start in under ${hrs(I.leadMin)} or have passed.</p>`}
+    <fieldset class="opts"><legend>Time slot</legend>${slots.map((x) => html`<label class="opt" key=${x.id}><input type="radio" name="slot" checked=${slot === x.id} disabled=${!!why(x)} onChange=${() => { setSlot(x.id); setErr(null); }} /><b><${Icon} n=${x.kind === 'night' ? 'moon' : 'sun'} />${x.kind === 'night' ? 'Night' : 'Day'}</b>${times(x)}${why(x) && html`<span class="why">${why(x)}</span>`}</label>`)}</fieldset>
+    ${none ? html`<div class="none" role="status"><p><strong>Nothing left to post for ${dayName(date)}.</strong>${slots.some((x) => late(x) && !gone(x)) && ` Your department needs ${hrs(I.leadMin)}’ notice.`}${night && ` The ${times(night)} slot tonight is listed under ${dayName(add(date, 1))}.`}</p><button type="button" class="btn quiet" onClick=${() => { setDate(add(date, 1)); setErr(null); }}>Go to ${dayName(add(date, 1))}</button></div>` : slots.some((x) => late(x) && !gone(x)) && html`<p class="small soft">Your department needs ${hrs(I.leadMin)}’ notice to post.</p>`}
     ${s && html`<p><strong>${longDay(date)}, ${times(s)}.</strong> ${earlyNote(date, s)}</p>`}
     ${match && html`<div class="row wrap"><p class="grow">${match.creator.name} already ${match.type === 'offer' ? 'offers this slot' : 'needs this slot covered'}.</p><button type="button" class="btn quiet" onClick=${() => { close(); setTimeout(() => openDuty(match), 160); }}>View it</button></div>`}
     ${err && html`<p class="err" role="alert">${err.message}</p>`}

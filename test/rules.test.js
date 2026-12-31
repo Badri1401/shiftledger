@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-process.env.DB_PATH = ':memory:';
+Object.assign(process.env, { DB_PATH: ':memory:', ALERTS: 'on' });
 const { db, get, all, run } = await import('../server/db.js'), T = await import('../server/time.js');
 const D = await import('../server/duties.js'), A = await import('../server/app.js'), N = await import('../server/notify.js');
 const { HOUR, DAY } = T, TZ = 'Asia/Kolkata', at = (date, h) => T.toUtc(date, h * 60, TZ);

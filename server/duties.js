@@ -2,7 +2,7 @@
 import crypto from 'node:crypto';
 import { get, all, run, tx, Fail } from './db.js';
 import { now, toUtc, validDate, localDate, span, dayLabel, HOUR, DAY } from './time.js';
-import { notify, syncInstitution, syncUser } from './notify.js';
+import { notify, syncInstitution, syncUser, alertsOn } from './notify.js';
 
 const nameOf = (id) => get('SELECT name FROM users WHERE id=?', id)?.name;
 const when = (d) => `${dayLabel(d.date)}, ${span(d)}`;
@@ -66,8 +66,8 @@ export const approve = (me, id) => act(me, id, (d) => {
   move(d, 'pending'); log(d, me.id, 'approved');
   const p = performer(d);
   // Under 24 hours' notice: skip the 1-day reminder. The 1-hour one is always queued.
-  if (d.start_at - now() >= DAY) run('INSERT INTO reminders(duty_id,user_id,kind,fire_at) VALUES(?,?,?,?)', d.id, p, 'day', d.start_at - DAY);
-  run('INSERT INTO reminders(duty_id,user_id,kind,fire_at) VALUES(?,?,?,?)', d.id, p, 'hour', Math.max(now(), d.start_at - HOUR));
+  if (alertsOn && d.start_at - now() >= DAY) run('INSERT INTO reminders(duty_id,user_id,kind,fire_at) VALUES(?,?,?,?)', d.id, p, 'day', d.start_at - DAY);
+  if (alertsOn) run('INSERT INTO reminders(duty_id,user_id,kind,fire_at) VALUES(?,?,?,?)', d.id, p, 'hour', Math.max(now(), d.start_at - HOUR));
   notify(d.acceptor_id, 'confirmed', `Duty confirmed with ${me.name}`, `${when(d)}. ${p === d.acceptor_id ? 'You are working this shift.' : `${me.name} is covering you.`}`, '#/mine', d.start_at);
 });
 
@@ -113,6 +113,14 @@ export function verify(institutionId) {
   }
   const missing = get("SELECT COUNT(*) c FROM duties d WHERE institution_id=? AND status='completed' AND NOT EXISTS(SELECT 1 FROM ledger l WHERE l.duty_id=d.id AND l.reverses IS NULL)", institutionId).c;
   return { ok: !missing, count: n, head: prev.slice(0, 12) };
+}
+/** On the cloud version no one can reach the database file, so records already checked since it started aren't checked again on every page. */
+const checked = new Map();
+export function verifyNew(institutionId) {
+  if (process.env.CLOUD !== '1') return verify(institutionId);
+  let c = checked.get(institutionId); if (!c) { const v = verify(institutionId); if (!v.ok) return v; const e = get('SELECT seq, hash FROM ledger WHERE institution_id=? ORDER BY seq DESC LIMIT 1', institutionId); c = { seq: e?.seq || 0, hash: e?.hash || '', n: v.count }; }
+  for (const e of all('SELECT * FROM ledger WHERE institution_id=? AND seq>? ORDER BY seq', institutionId, c.seq)) { if (e.prev_hash !== c.hash || e.hash !== digest(e)) return { ok: false, count: c.n, brokenAt: e.seq }; c = { seq: e.seq, hash: e.hash, n: c.n + 1 }; }
+  checked.set(institutionId, c); return { ok: true, count: c.n, head: c.hash.slice(0, 12) };
 }
 export function ledgerFor(me) {
   const rows = all(`SELECT l.*, r.status rstatus, r.id rid, r.by_id rby, r.reason, EXISTS(SELECT 1 FROM ledger x WHERE x.reverses=l.seq) undone FROM ledger l LEFT JOIN reversals r ON r.id=(SELECT MAX(id) FROM reversals WHERE seq=l.seq)

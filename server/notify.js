@@ -4,7 +4,9 @@ import { get, all, run, Fail } from './db.js';
 import { now, HOUR } from './time.js';
 
 const { VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, SMTP_URL, MAIL_FROM, APP_URL = 'http://localhost:3000' } = process.env;
-export const pushKey = VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY ? VAPID_PUBLIC_KEY : null;
+// Off by default: the department asked for accounts and the ledger only. ALERTS=on brings back the bell, reminders, push and email.
+export const alertsOn = process.env.ALERTS === 'on';
+export const pushKey = alertsOn && VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY ? VAPID_PUBLIC_KEY : null;
 if (pushKey) webpush.setVapidDetails(process.env.VAPID_SUBJECT || APP_URL.replace(/^http:\/\/localhost.*/, 'https://example.com'), VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
 const mail = SMTP_URL ? nodemailer.createTransport(SMTP_URL) : null;
 export const emailOn = !!mail;
@@ -45,6 +47,7 @@ export const syncInstitution = (id) => { for (const u of all("SELECT id FROM use
 export const syncUser = (id) => send(id, 'sync', {});
 
 export function notify(userId, type, title, body, link = '#/mine', expiresAt = now() + 24 * HOUR) {
+  if (!alertsOn) return;
   const u = get('SELECT * FROM users WHERE id=?', userId), [cat, priority] = TYPES[type], want = prefsOf(u)[cat];
   const push = want.push && pushKey && get('SELECT 1 FROM push_subs WHERE user_id=?', userId), email = want.email && mail;
   // An important alert must land somewhere: fall back to in-app when no chosen channel can deliver.

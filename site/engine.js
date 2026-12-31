@@ -5,7 +5,8 @@ import { seed } from '../scripts/seed.js';
 
 await seed();
 setInterval(tick, 10e3);
-export const request = (r) => app.request(r);
+const jar = new Map(); // one cookie jar for the whole demo
+export async function request(r) { const out = await app.request({ ...r, headers: { ...r.headers, cookie: [...jar].map((c) => c.join('=')).join('; ') } }); for (const [k, v] of out.cookies) v ? jar.set(k, v) : jar.delete(k); return out; }
 
 /** Points a window's own network calls at the engine, so the front end runs unchanged. */
 export function install(win, ask) {

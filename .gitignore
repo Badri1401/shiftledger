@@ -2,3 +2,7 @@ node_modules
 .env
 data/
 dist/
+cloud/out/
+cloud/state*/
+cloud/.env
+.wrangler/

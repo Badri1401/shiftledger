@@ -1,0 +1,14 @@
+{
+  "name": "shiftledger",
+  "main": "out/worker.js",
+  "no_bundle": true,
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+  "assets": { "directory": "out/site" },
+  "vars": { "DATABASE_NAME": "main" },
+  "durable_objects": { "bindings": [{ "name": "DEPARTMENT", "class_name": "Department" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Department"] }]
+}

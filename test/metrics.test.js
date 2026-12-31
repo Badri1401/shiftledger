@@ -37,5 +37,6 @@ test('periods: the same results move into “the 30 days before”', () => {
 });
 test('downloads hold the same numbers, and a name can’t run as a formula', async () => {
   run("UPDATE users SET name='=HYPERLINK(1)' WHERE id=?", b); const s = client(); await s.login(boss); const doctors = (await s.get('/admin/doctors.csv?days=0')).text, duties = (await s.get('/admin/duties.csv')).text.split('\r\n');
-  assert.ok(doctors.includes(`"'=HYPERLINK(1)",1,0,3,6,1,0,1,-3`), doctors); assert.equal(duties.length, 8); assert.equal(duties.filter((l) => l.endsWith('completed, then reversed')).length, 1);
+  assert.ok(doctors.includes(`"'=HYPERLINK(1)",1,0,3,6,1,0,1,-3`), doctors); assert.equal(duties.length, 8); assert.equal(duties.filter((l) => l.endsWith(',"completed, then reversed"')).length, 1);
+  for (const l of duties) assert.equal(l.match(/("([^"]|"")*"|[^,]*)(,|$)/g).filter((x, i, all) => x || i < all.length - 1).length, 11, 'every row fills the same 11 columns: ' + l);
 });

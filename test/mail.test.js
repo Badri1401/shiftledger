@@ -10,7 +10,7 @@ const smtp = net.createServer((s) => {
     if (/^RCPT/i.test(l)) { if (failNext > 0) { failNext--; s.write('451 try later\r\n'); } else { to = /<(.+)>/.exec(l)[1]; s.write('250 ok\r\n'); } } else if (/^DATA/i.test(l)) { data = ''; s.write('354 go\r\n'); } else if (/^QUIT/i.test(l)) s.end('221 bye\r\n'); else s.write('250 ok\r\n'); } });
 });
 await new Promise((r) => smtp.listen(0, '127.0.0.1', r)); smtp.unref();
-Object.assign(process.env, { DB_PATH: ':memory:', SMTP_URL: `smtp://127.0.0.1:${smtp.address().port}?ignoreTLS=true`, MAIL_FROM: 'ShiftLedger <duty@example.com>', APP_URL: 'http://localhost:3000' });
+Object.assign(process.env, { ALERTS: 'on', DB_PATH: ':memory:', SMTP_URL: `smtp://127.0.0.1:${smtp.address().port}?ignoreTLS=true`, MAIL_FROM: 'ShiftLedger <duty@example.com>', APP_URL: 'http://localhost:3000' });
 const { D, N, T, get, all, who, dept, client, at, MIN, PW } = await import('./helpers.js');
 const until = async (f) => { for (let i = 0; i < 100; i++) { if (f()) return; await new Promise((r) => setTimeout(r, 20)); } assert.fail('timed out'); };
 
