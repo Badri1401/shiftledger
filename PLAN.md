@@ -3,7 +3,7 @@
 Written 31 Dec 2026.
 
 "Spec" means the written description the doctors supplied. Web sources were opened on 31 Dec 2026 and are listed at the end.
-Status, 31 Dec 2026: build steps 2 to 6 are done, using the recommended answers in section 3. The public demo is on GitHub Pages, and the real app is ready for Cloudflare's free plan. Not done: the first publish to Cloudflare, real phones, the doctors' answers.
+Status, 31 Dec 2026: build steps 2 to 6 are done, using the recommended answers in section 3. The public demo is on GitHub Pages, and the real app is published on Cloudflare's free plan. Not done: a rehearsal on the live app, real phones, the doctors' answers.
 Alerts and reminders are built but switched off, by decision on 31 Dec 2026. What this plan says about them applies only if they are turned on.
 
 ## 1. The team
@@ -85,10 +85,13 @@ Stack: Node 24 (supported to 30 Apr 2028; Node 22 ends 30 Apr 2027 [7]), Express
 **What the free plan means here**
 - If a daily limit is used up, the app stops until 00:00 UTC [8]. In a test with 40 doctors and two years of duties, opening all four main pages read about 3,900 rows, so 5 million covers roughly 1,280 such visits a day.
 - A Worker request may use 10 ms of processor time [12]. Checking a password properly takes far longer, so the browser does that slow work and the server never sees the password.
-- The database can't be placed in India on request, only in a wider region. Measured from India it was in Singapore, 75 to 95 ms away. The screens come from Delhi, about 4 ms away.
+- The database can't be placed in India on request, only in Asia as a whole. An earlier test from India put it in Singapore.
+- Speed depends on the route the internet provider picks. Measured on the live site on 31 Dec 2026 from one Airtel line: its `workers.dev` address went through Marseille, about 410 ms per action. The same site through a Delhi address took about 200 ms. Cloudflare's `pages.dev` addresses go through Delhi on that line.
 - Copies are made by whoever maintains it, with one command. Nothing does this automatically.
 
-**Still to prove on the real service:** the processor limit, sign-in on real phones, and one duty from posting to completion between two test doctors. Do this in a department called "Test", because completed duties are permanent.
+**Proved on the real service, 31 Dec 2026:** it starts, wakes after a quiet spell, refuses visitors, and used at most 1 ms of processor time on the requests tried.
+
+**Still to prove there:** sign-up and sign-in on real phones, and one duty from posting to completion between two test doctors. Do this in a department called "Test", because completed duties are permanent.
 
 **Before real doctors sign up:** agree where data may be stored, name a contact person, and settle section 3.
 
