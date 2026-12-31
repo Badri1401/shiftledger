@@ -89,9 +89,9 @@ Stack: Node 24 (supported to 30 Apr 2028; Node 22 ends 30 Apr 2027 [7]), Express
 - Speed depends on the route the internet provider picks. Measured on the live site on 31 Dec 2026 from one Airtel line: its `workers.dev` address went through Marseille, about 410 ms per action. The same site through a Delhi address took about 200 ms. Cloudflare's `pages.dev` addresses go through Delhi on that line.
 - Copies are made by whoever maintains it, with one command. Nothing does this automatically.
 
-**Proved on the real service, 31 Dec 2026:** it starts, wakes after a quiet spell, refuses visitors, and used at most 1 ms of processor time on the requests tried.
+**Proved on the real service, 31 Dec 2026,** on a separate test copy with made-up doctors: sign-up, approval, live updates, one duty from posting to both accounts, password reset, waking after a quiet spell, and backup, plus the main screens in Chrome at laptop and phone size. With a year of a 40-doctor department loaded, the front part used at most 3 ms of processor time. The database part once used 121 ms and was not stopped.
 
-**Still to prove there:** sign-up and sign-in on real phones, and one duty from posting to completion between two test doctors. Do this in a department called "Test", because completed duties are permanent.
+**Still to prove there:** the same on real phones, Safari and Firefox. Do this in a department called "Test", because completed duties are permanent.
 
 **Before real doctors sign up:** agree where data may be stored, name a contact person, and settle section 3.
 

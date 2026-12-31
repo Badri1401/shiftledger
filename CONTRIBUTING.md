@@ -5,7 +5,7 @@ For anyone who maintains this repo. You need Node 24 and git. Nothing here costs
 ## How a change goes live
 
 1. `npm ci`, then `npm run demo` to see the app at http://localhost:3000 with made-up doctors.
-2. Make the change on a branch and run `npm test`. If you touched `server/`, `cloud/` or `site/shims/`, also run `npm ci --prefix cloud` once and then `npm run test:cloud`. It runs the Cloudflare version on your own machine, with no account.
+2. Make the change on a branch and run `npm test`. If you touched `server/`, `cloud/` or `site/shims/`, also run `npm ci --prefix cloud` once and then `npm run test:cloud`. It runs the Cloudflare version on your own machine, with no account. To test a published copy instead, set `SITE` and `MAINTAIN_KEY`; the address must contain “test”, because it creates made-up doctors.
 3. Open a pull request. GitHub runs the same tests.
 4. Merge into `main`. When the tests pass, GitHub publishes the demo and the real app, then checks that the new version is running and its database opens. If anything fails, the run turns red and GitHub emails the person who pushed.
 
