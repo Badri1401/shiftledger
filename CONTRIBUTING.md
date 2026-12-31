@@ -9,6 +9,8 @@ For anyone who maintains this repo. You need Node 24 and git. Nothing here costs
 3. Open a pull request. GitHub runs the same tests.
 4. Merge into `main`. When the tests pass, GitHub publishes the demo and the real app, then checks that the new version is running and its database opens. If anything fails, the run turns red and GitHub emails the person who pushed.
 
+The live app has two parts on Cloudflare, published together by `npm run deploy`. The **Worker** `shiftledger` holds the server and the database. The **Pages project** `dutyledger` is the address doctors use: it serves the screens and passes everything else to the Worker. It exists because some Indian internet providers reach `pages.dev` addresses through Delhi but `workers.dev` ones through Europe, at twice the wait. The Worker’s own address works too, with the same accounts.
+
 There is no separate step for the database: the app brings its own database up to date when a new version starts.
 
 ## Changing the database
@@ -34,17 +36,19 @@ Publishing goes through GitHub, so most maintainers never need Cloudflare. Mergi
 One person does this, with their own free Cloudflare account.
 
 1. Create the account at https://dash.cloudflare.com/sign-up. The free plan is enough.
-2. Sign this computer in, then publish. If it asks for a `workers.dev` name, that name becomes part of the site’s address.
+2. Sign this computer in, make the Pages project, then publish. Its name becomes the site’s address and must be the same as `name` in `cloud/pages/wrangler.json`. If it also asks for a `workers.dev` name, any will do.
    ```bash
    npm ci && npm ci --prefix cloud
    npx --prefix cloud wrangler login
+   npx --prefix cloud wrangler pages project create dutyledger --production-branch main
    npm run deploy
    ```
-3. Make the maintenance key, using the address the last step printed:
+   A new address can take a few minutes to get its security certificate.
+3. Make the maintenance key, using the site’s address:
    ```bash
-   npm run live new-key https://shiftledger.YOUR-NAME.workers.dev
+   npm run live new-key https://dutyledger.pages.dev
    ```
-4. Let GitHub publish from now on. In Cloudflare, open **Account API tokens**, create a token with **Edit Cloudflare Workers**, and limit it to this account. Then give GitHub the token and the account ID (`npx --prefix cloud wrangler whoami` shows it):
+4. Let GitHub publish from now on. In Cloudflare, open **Account API tokens**, create a token with **Edit Cloudflare Workers**, add the permission **Cloudflare Pages: Edit**, and limit it to this account. Then give GitHub the token and the account ID (`npx --prefix cloud wrangler whoami` shows it):
    ```bash
    gh secret set CLOUDFLARE_API_TOKEN
    gh variable set CLOUDFLARE_ACCOUNT_ID
@@ -54,11 +58,13 @@ One person does this, with their own free Cloudflare account.
 
 ## When something goes wrong
 
-**A new version is broken.** Go back to the one before, then fix it on a branch:
+**A new version is broken.** Undo it and publish, then fix it on a branch:
 ```bash
-cd cloud && npx wrangler rollback
+git revert HEAD
+git push
+npm run deploy
 ```
-This changes the code, not the data. Cloudflare can’t go back past a change to `migrations` in `cloud/wrangler.json`, so leave that part alone.
+The last line is only needed if GitHub isn’t publishing for you. For the server alone, `cd cloud && npx wrangler rollback` is quicker. Neither touches the data. Leave `migrations` in `cloud/wrangler.json` alone, because Cloudflare can’t go back past a change to it.
 
 **An admin forgot their password.** `npm run live reset-link their@email` prints a link that works once, for 24 hours. For any other doctor, the admin does this in the app: Admin > Doctors > Reset password.
 

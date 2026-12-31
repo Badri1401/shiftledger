@@ -14,7 +14,7 @@
     "build:site": "node scripts/build-site.js",
     "build:cloud": "node cloud/build.mjs",
     "test:cloud": "node cloud/build.mjs && node cloud/test.mjs",
-    "deploy": "node cloud/build.mjs && cd cloud && npx wrangler deploy",
+    "deploy": "node cloud/build.mjs && cd cloud && npx wrangler deploy && npx wrangler pages deploy --cwd pages --branch main --commit-dirty=true",
     "live": "node --env-file-if-exists=cloud/.env cloud/ops.mjs"
   },
   "dependencies": {

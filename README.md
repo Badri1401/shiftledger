@@ -62,7 +62,7 @@ To open the demo on a phone on the same Wi-Fi, run `HOST=0.0.0.0 npm run demo` a
 
 ## The real app
 
-GitHub Pages only serves files, so it can host the demo but has nowhere to keep a shared database. The real app is built for Cloudflare’s free plan: the screens, the server and the database in one place. Once that is set up, every change to `main` is tested and then published to both.
+GitHub Pages only serves files, so it can host the demo but has nowhere to keep a shared database. The real app runs on Cloudflare’s free plan. Every change to `main` is tested, then published to the demo, and to the real app once GitHub has been given access to it.
 
 A new doctor creates an account, finds the department and asks to join. When the admin approves, they see the calendar and appear in everyone’s duty account.
 

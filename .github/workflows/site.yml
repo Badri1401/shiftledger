@@ -60,7 +60,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           npm run deploy | tee deploy.txt
-          echo "site=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.txt | head -1)" >> "$GITHUB_OUTPUT"
-      - name: Check that this version is running and its database opens
+          # Pages prints https://<this version>.<project>.pages.dev; the shared address is the part after the first dot
+          echo "site=$(grep -oE 'https://[a-z0-9]+\.[a-z0-9-]+\.pages\.dev' deploy.txt | head -1 | sed -E 's#//[a-z0-9]+\.#//#')" >> "$GITHUB_OUTPUT"
+      - name: Check that this version is running, and that its database opens and wakes up
         shell: bash
         run: node cloud/check.mjs "${{ steps.app.outputs.site }}" "$GITHUB_SHA"
