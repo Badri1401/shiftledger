@@ -37,6 +37,7 @@ const TYPES = {
 };
 
 const streams = new Map();
+export const forgetStreams = () => streams.clear();
 export function openStream(userId, res) {
   if (!streams.has(userId)) streams.set(userId, new Set());
   streams.get(userId).add(res);

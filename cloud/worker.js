@@ -9,7 +9,7 @@ const cookie = ([k, v, o = {}]) => `${k}=${v}; Path=${o.path || '/'}; Max-Age=${
 export class Department extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); globalThis.__shiftledger = ctx; process.env.CLOUD = '1';
-    ctx.blockConcurrencyWhile(async () => { S = { ...(await import('../server/app.js')), ...(await import('../server/duties.js')), ...(await import('../server/transfer.js')), ...(await import('../server/db.js')) }; });
+    ctx.blockConcurrencyWhile(async () => { S = { ...(await import('../server/app.js')), ...(await import('../server/duties.js')), ...(await import('../server/transfer.js')), ...(await import('../server/db.js')), ...(await import('../server/notify.js')) }; S.forgetStreams(); }); // this runs again each time the database wakes, but the modules stay loaded
   }
   async fetch(req) {
     const u = new URL(req.url), sql = this.ctx.storage.sql, body = req.method === 'GET' ? '' : await req.text(); globalThis.__rows = 0;
