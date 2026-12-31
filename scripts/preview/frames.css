@@ -1,0 +1,4 @@
+figure{margin:0}figcaption{display:flex;align-items:center;gap:10px;min-height:44px}figcaption span{flex:1;color:var(--soft);white-space:nowrap}
+figcaption button{min-height:44px;padding:0 12px;border:0;background:none;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.fit-box{box-sizing:content-box;border-radius:22px;overflow:hidden;border:8px solid #14213D;background:var(--ground)}:root[data-theme=dark] .fit-box{border-color:#3A485E}
+iframe{border:0;display:block;transform-origin:0 0}
